@@ -20,12 +20,18 @@ tts_active = threading.Event()
 WAKE_WORD = "hi"
 
 def callback(indata, frames, time, status):
+    """This is called (from a separate thread) for each audio block."""
     if status:
         print(status, file=sys.stderr)
     q.put(bytes(indata))
 
 
 def internet_connection():
+    """Checks for an active internet connection.
+
+    Returns:
+        bool: True if connected, False otherwise.
+    """
     try:
         response = requests.get("https://www.google.com/", timeout=5)
         print("The Internet is connected.")
@@ -83,6 +89,14 @@ def get_ollama_response(prompt):
         return f"Ollama API Request Failed: {e}"
 
 def process_ollama_response(response):
+    """Processes the streaming response from the Ollama API.
+
+    Args:
+        response: The response object from the requests.post call.
+
+    Returns:
+        str: The complete response text.
+    """
     response_lines = response.iter_lines()
     full_response = ""
     for line in response_lines:
@@ -92,6 +106,14 @@ def process_ollama_response(response):
     return full_response
 
 def get_openai_response(prompt):
+    """Gets a response from the OpenAI API.
+
+    Args:
+        prompt (str): The prompt to send to the OpenAI model.
+
+    Returns:
+        str: The response from the OpenAI model, or an error message.
+    """
     openai_url = "https://api.openai.com/v1/chat/completions"
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
@@ -118,12 +140,30 @@ def get_openai_response(prompt):
         return f"OpenAI API Request Failed: {e}"
 
 def process_openai_response(response):
+    """Processes the response from the OpenAI API.
+
+    Args:
+        response: The response object from the requests.post call.
+
+    Returns:
+        str: The response text, or an error message.
+    """
     if response.status_code == 200:
         return response.json().get("choices", [{}])[0].get("message", {}).get("content", "No response content.")
     else:
         return f"Error: {response.status_code} - {response.text}"
 
 def measure_total_time(func, *args, **kwargs):
+    """Measures the execution time of a function.
+
+    Args:
+        func: The function to measure.
+        *args: Positional arguments to pass to the function.
+        **kwargs: Keyword arguments to pass to the function.
+
+    Returns:
+        A tuple containing the result of the function and the total time taken.
+    """
     start_time = time.perf_counter()
     result = func(*args, **kwargs)
     end_time = time.perf_counter()
