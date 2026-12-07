@@ -1,61 +1,72 @@
-# AI Assistant
 
-This project is an AI assistant that runs on a Raspberry Pi. It uses a physical button to start and stop the main application, which listens for a wake word, processes spoken commands using both a local Ollama model and the OpenAI API, and speaks the responses back to the user.
+# Linux/Raspberry Pi Voice Assistant
 
-## Project Overview
+A voice-activated assistant designed for Linux (specifically Pi 4/5). It listens for a wake word, queries a local LLM (**Ollama**) and a cloud LLM (**OpenAI**) simultaneously, and reads both responses back to you. It includes a physical "panic/restart" button script and runs inside Docker to avoid dependency hell with audio drivers and GPIO.
 
-The project consists of three main Python scripts:
+## What it does
 
--   `control_script.py`: This script runs on the Raspberry Pi and listens for a button press to start and stop the main application. It uses `gpiod` to interact with the GPIO pins.
--   `MainTask.py`: This is the core of the application. It uses the Vosk library for speech recognition, and when the wake word is detected, it sends the user's command to both a local Ollama model and the OpenAI API. The responses are then spoken back to the user using the Dimits text-to-speech engine.
--   `GUI.py`: A simple Tkinter-based GUI that displays the status of the application.
+* **Wake word:** Listens for "hi" via Vosk.
+* **Dual-Brain:** Sends your prompt to `tinydolphin` (local) and GPT (cloud) at the same time.
+* **Voice out:** TTS support for both responses.
+* **Physical Toggle:** Uses GPIO27 to let you restart the service with a hardware button.
+* **Dockerized:** No need to manually install audio libs or Python packages on your host.
 
-## How it Works
+## Quick Start
 
-1.  The `control_script.py` is the entry point of the application. It continuously monitors a GPIO pin for a button press.
-2.  When the button is pressed, the script starts both the `MainTask.py` and `GUI.py` scripts in separate processes.
-3.  The `MainTask.py` script initializes the Vosk speech recognition engine and listens for the wake word ("hi").
-4.  Once the wake word is detected, the script listens for a command from the user.
-5.  The command is then sent to both the local Ollama model and the OpenAI API for processing.
-6.  The responses from both models are printed to the console and spoken back to the user using the Dimits TTS engine.
-7.  The `GUI.py` script displays a simple window with the status of the application.
-8.  If the button is pressed again, the `control_script.py` stops the `MainTask.py` and `GUI.py` scripts.
+### 1. Hardware & Local Deps
 
-## Setup and Installation
+* **Mic & Speakers:** Ensure your Linux host recognizes your audio hardware (`arecord -l`).
+* **Ollama:** Must be running on the host machine.
+```bash
+ollama pull tinydolphin
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/your-username/AI-Assistant.git
-    cd AI-Assistant
-    ```
-2.  **Create a virtual environment:**
-    ```bash
-    python3 -m venv myenv
-    source myenv/bin/activate
-    ```
-3.  **Install the dependencies:**
-    The `Detailed_Requirement.txt` file contains a list of all the necessary packages. You can install them using pip:
-    ```bash
-    pip install -r Detailed_Requirement.txt
-    ```
-    *Note: The `requirements.txt` file contains a subset of the dependencies. It is recommended to use `Detailed_Requirement.txt` for a complete installation.*
+```
 
-4.  **Set up the OpenAI API Key:**
-    The `KEY` file contains instructions on how to set up the OpenAI API key. You can either place the key directly in the `MainTask.py` script or set it as an environment variable.
 
-5.  **Run the application:**
-    The `control_script.py` is designed to be run on a Raspberry Pi with a button connected to GPIO pin 27. To run the application, simply execute the script:
-    ```bash
-    python3 control_script.py
-    ```
+* **GPIO (Optional):** If using the hardware restart, wire a button to GPIO27.
+
+### 2. Repo Setup
+
+```bash
+git clone <your-repository-url>
+cd AI-Assistant
+
+```
+
+### 3. Launching
+
+Since this uses GUI (Tkinter) and Audio inside Docker, you need to allow X11 access and pass your API key:
+
+```bash
+# Allow the container to open the status window
+xhost +
+
+# Set your key for the current session
+export OPENAI_API_KEY='your_key_here'
+
+# Build and fire it up
+docker-compose up --build
+
+```
+
+---
 
 ## Usage
 
-1.  Press the button connected to GPIO pin 27 to start the application.
-2.  The GUI window will appear, indicating that the application is running.
-3.  Say the wake word "hi" to activate the assistant.
-4.  Speak your command to the assistant.
-5.  The assistant will speak the responses from both the Ollama and OpenAI models.
-6.  To stop the application, press the button again.
+* **To start:** Just say "Hi".
+* **To quit:** Say "Stop and exit" or `Ctrl+C` in the terminal.
+* **Hardware Reset:** Hit the physical button on GPIO27 to kill and restart the process.
 
-*Note: The application requires an active internet connection to work, as it relies on the OpenAI API.*
+## Environment & Config
+
+* **OpenAI:** Requires `OPENAI_API_KEY` in your environment.
+* **Ollama:** Defaults to `localhost:11434`. If the container can't see the host's Ollama, you might need to change the connection string to `host.docker.internal` or use `network_mode: "host"` in the compose file.
+
+## Troubleshooting
+
+* **Audio Issues:** If you get `No audio input devices found`, check `docker-compose.yml`. Ensure `/dev/snd` is mapped correctly. Some kernels require `--privileged` mode to access the mic.
+* **No GUI Window:** Make sure `DISPLAY` is set. If you're on a headless Pi via SSH, the Tkinter window will fail unless you're using X-forwarding.
+* **Ollama Connection:** If the local model isn't responding, ensure the Ollama service isn't bound strictly to `127.0.0.1`. You may need to set `OLLAMA_HOST=0.0.0.0`.
+* **Missing `pkill`:** If the restart script fails, ensure `procps` is installed in your Dockerfile.
+
+---
